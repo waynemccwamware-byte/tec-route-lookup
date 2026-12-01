@@ -409,6 +409,13 @@
   }
   .legend strong{color:var(--text-primary);}
 
+
+  /* ==== App Conventions §3d (01-Dec-2026): mixed-case labels, little air above the title ==== */
+  .field label, .ff-fields label{ font-size:0.76rem; text-transform:none; letter-spacing:0; }
+  .route-card .east-tag{ text-transform:none; letter-spacing:0; }
+  @media screen{ main{ padding-top:6px; } }
+  @media screen and (max-width:560px){ main{ padding-top:20px; } }   /* iPhone status-bar fade grays a title at 12 px */
+  /* ==== end §3d ==== */
 </style>
 <!-- GGP-FOOTER-CSS START v1.16 · 25-Nov-2026 · shared footer styles + language core, App Conventions §5b · master: Control Panel repo tools/ggp-footer -->
 <script>
@@ -575,7 +582,7 @@
 <main>
 
   <section class="panel title-panel">
-    <div class="title-row"><h1>TEC Route Lookup</h1><span class="ver">v1.7.3</span></div>
+    <div class="title-row"><h1>TEC Route Lookup</h1><span class="ver">v1.7.4</span></div>
     <p>Tower Enroute Control routes, fetched fresh from the FAA's own preferred-routes database on every server request &mdash; no third-party or simulation-network data involved. <span id="freshness" class="freshness-inline"></span></p>
     <div class="freshness-row">
       <button class="update-btn" id="updateBtn">Update FAA data</button>
