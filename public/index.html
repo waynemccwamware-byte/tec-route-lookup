@@ -416,6 +416,45 @@
   @media screen{ main{ padding-top:6px; } }
   @media screen and (max-width:560px){ main{ padding-top:20px; } }   /* iPhone status-bar fade grays a title at 12 px */
   /* ==== end §3d ==== */
+
+  /* ==== v1.7.7 (02-Dec-2026): App Conventions §3d look and type scale, like the other apps ====
+     Title, purpose and FAA-data line sit on the page (no box); the two parts are numbered step cards. */
+  .title-row{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; margin-bottom:2px; padding:0 4px; }
+  .title-row h1{ font-size:19px; font-weight:600; margin:0; letter-spacing:0.01em; }
+  .title-row .ver{ font-family:var(--mono); font-size:11px; color:var(--text-muted); white-space:nowrap; }
+  .purpose-line{ font-size:12.5px; color:var(--teal); margin:4px 4px 4px; line-height:1.45; }
+  .purpose-label{ color:var(--text-primary); }
+  .freshness-row{ display:flex; align-items:center; gap:6px 12px; flex-wrap:wrap; margin:0 4px 8px; }
+  .freshness-inline{ font-size:11.5px; margin-top:0; }
+  .freshness-inline:empty{ display:none; }
+  .update-btn{ font-size:12px; }
+  .update-result{ font-size:11.5px; }
+  main{ padding-top:6px; }
+  .step{ display:block; position:relative; margin:0 0 8px; padding:10px 12px; background:var(--bg-panel);
+    border:1px solid var(--bezel-hi); border-radius:10px;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,0.03), 0 6px 18px rgba(0,0,0,0.25); }
+  .step-head{ display:flex; align-items:center; gap:4px 8px; margin-bottom:6px; }
+  .step-head h2{ margin:0; font-size:15px; font-weight:600; }
+  .step-num{ flex:none; width:22px; height:22px; display:inline-flex; align-items:center; justify-content:center;
+    font:500 11px var(--mono); color:var(--amber); border:1px solid var(--amber-dim, #a8711a); border-radius:50%; }
+  .results-step:has(#results:empty){ display:none; }
+  /* type scale (§3d): labels 11.5, body 13–13.5, help 12, fine print 11.5 */
+  .field label{ font-size:11.5px; }
+  .field-hint{ font-size:11.5px; }
+  .aircraft-checks .chk, .checkbox-row{ font-size:13.5px; }
+  .checkbox-row .hint, .checkbox-row + .hint{ font-size:12px; }
+  .variant-note{ font-size:12px; }
+  .msg{ font-size:13.5px; }
+  .meta-row{ font-size:12px; }
+  .route-card .seq{ font-size:12px; }
+  .copy-btn{ font-size:12px; }
+  .ff-btn{ font-size:13px; }
+  .legend{ font-size:11.5px; }
+  @media screen and (max-width:560px){
+    main{ padding-top:20px; }   /* iPhone status-bar fade grays a title at 12 px */
+    .step{ padding:8px 10px; }
+  }
+  /* ==== end §3d ==== */
 </style>
 <!-- GGP-FOOTER-CSS START v1.17 · 02-Dec-2026 · shared footer styles + language core, App Conventions §5b · master: Control Panel repo tools/ggp-footer -->
 <script>
@@ -584,18 +623,18 @@
 
 <main>
 
-  <section class="panel title-panel">
-    <div class="ggp-nav-row"><nav id="ggpNav" class="ggp-nav" aria-label="GeezerGeek Pilot apps"></nav></div>
-    <div class="title-row"><h1>TEC Route Lookup</h1><span class="ver">v1.7.6</span></div>
-    <p>Tower Enroute Control routes, fetched fresh from the FAA's own preferred-routes database on every server request &mdash; no third-party or simulation-network data involved. <span id="freshness" class="freshness-inline"></span></p>
-    <div class="freshness-row">
-      <button class="update-btn" id="updateBtn">Update FAA data</button>
-      <span class="update-result" id="updateResult"></span>
-      <button class="update-btn install-btn" id="installBtnTop" style="display:none;">Add this app to Home Screen/Desktop</button>
-    </div>
-  </section>
+  <div class="ggp-nav-row"><nav id="ggpNav" class="ggp-nav" aria-label="GeezerGeek Pilot apps"></nav></div>
+  <div class="title-row"><h1>TEC Route Lookup</h1><span class="ver">v1.7.7</span></div>
+  <p class="purpose-line"><span class="purpose-label">Purpose:</span> Tower Enroute Control routes, fetched fresh from the FAA's own preferred-routes database on every server request &mdash; no third-party or simulation-network data involved.</p>
+  <div class="freshness-row">
+    <span id="freshness" class="freshness-inline"></span>
+    <button class="update-btn" id="updateBtn">Update FAA data</button>
+    <span class="update-result" id="updateResult"></span>
+    <button class="update-btn install-btn" id="installBtnTop" style="display:none;">Add this app to Home Screen/Desktop</button>
+  </div>
 
-  <section class="panel">
+  <section class="step">
+    <div class="step-head"><span class="step-num">1</span><h2>Airports and aircraft</h2></div>
     <div class="grid">
       <div class="field">
         <label for="origin">Departure</label>
@@ -643,7 +682,10 @@
     <div class="hint">Leave unchecked for the standard/West configuration. Routes update automatically as you change any setting.</div>
   </section>
 
-  <div id="results"></div>
+  <section class="step results-step">
+    <div class="step-head"><span class="step-num">2</span><h2>TEC routes</h2></div>
+    <div id="results"></div>
+  </section>
 
   <div class="legend">
     <strong>Aircraft classification</strong> checkboxes are applied where the FAA data encodes it (either as letters baked into the altitude field, e.g. "JM110PQ70", or as plain-language restrictions in the aircraft/notes field); check as many as apply. Routes that carry no classification info for this pair are always shown, since they apply regardless of aircraft type. <strong>Landing East</strong> filters to route variants explicitly marked for LAX's East configuration when both exist; if only one variant exists for a pair, it's shown regardless of the checkbox. Departure/Destination accept either the 4-letter ICAO code (e.g. KSBA) or the 3-letter FAA identifier (e.g. SBA) and always display as the 4-letter form. <strong>Create flight in ForeFlight</strong> asks for the flight day and departure time, then opens Claude with the flight typed in; Claude saves it to your ForeFlight Flights through the ForeFlight Mobile connector with your aircraft's weight-and-balance profile attached (it does not file it; enter people and baggage in ForeFlight). Always cross-check against the current Chart Supplement or your EFB before filing.
