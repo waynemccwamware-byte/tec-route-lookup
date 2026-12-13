@@ -1,7 +1,9 @@
 <!DOCTYPE html>
+<!-- TEC Route Lookup v1.8 (12/13-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): Departure and Destination also take an airport name or city, through the GeezerGeek Pilot shared airport search (ggp-airport.js from the Control Panel), kept to airports with TEC routes; each row shows the airport's name (public/tec-airports.json, OurAirports); typing a name no longer shows the red "not recognized" note, just "Pick the airport from the list". -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script src="https://geezer-geek-pilot-control-panel.netlify.app/ggp-airport.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TEC Route Lookup</title>
 <link rel="manifest" href="/manifest.json">
@@ -203,6 +205,7 @@
     box-shadow:0 8px 20px rgba(0,0,0,0.4);
     z-index:20;
   }
+  .combo-name{ font-family:var(--sans); font-size:0.8rem; color:var(--text-muted); margin-left:6px; }
   .combo-item{
     padding:7px 9px;
     font-family:var(--mono);
@@ -652,7 +655,7 @@
 <main>
 
   <div class="ggp-nav-row"><nav id="ggpNav" class="ggp-nav" aria-label="GeezerGeek Pilot apps"></nav></div>
-  <div class="title-row"><h1>TEC Route Lookup</h1><span class="ver">v1.7.7</span></div>
+  <div class="title-row"><h1>TEC Route Lookup</h1><span class="ver">v1.8</span></div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Tower Enroute Control routes, fetched fresh from the FAA's own preferred-routes database on every server request &mdash; no third-party or simulation-network data involved.</p>
   <div class="freshness-row">
     <span id="freshness" class="freshness-inline"></span>
@@ -716,7 +719,7 @@
   </section>
 
   <div class="legend">
-    <strong>Aircraft classification</strong> checkboxes are applied where the FAA data encodes it (either as letters baked into the altitude field, e.g. "JM110PQ70", or as plain-language restrictions in the aircraft/notes field); check as many as apply. Routes that carry no classification info for this pair are always shown, since they apply regardless of aircraft type. <strong>Landing East</strong> filters to route variants explicitly marked for LAX's East configuration when both exist; if only one variant exists for a pair, it's shown regardless of the checkbox. Departure/Destination accept either the 4-letter ICAO code (e.g. KSBA) or the 3-letter FAA identifier (e.g. SBA) and always display as the 4-letter form. <strong>Create flight in ForeFlight</strong> asks for the flight day and departure time, then opens Claude with the flight typed in; Claude saves it to your ForeFlight Flights through the ForeFlight Mobile connector with your aircraft's weight-and-balance profile attached (it does not file it; enter people and baggage in ForeFlight). Always cross-check against the current Chart Supplement or your EFB before filing.
+    <strong>Aircraft classification</strong> checkboxes are applied where the FAA data encodes it (either as letters baked into the altitude field, e.g. "JM110PQ70", or as plain-language restrictions in the aircraft/notes field); check as many as apply. Routes that carry no classification info for this pair are always shown, since they apply regardless of aircraft type. <strong>Landing East</strong> filters to route variants explicitly marked for LAX's East configuration when both exist; if only one variant exists for a pair, it's shown regardless of the checkbox. Departure/Destination accept either the 4-letter ICAO code (e.g. KSBA), the 3-letter FAA identifier (e.g. SBA), or an airport name or city (e.g. Santa Barbara; pick it from the list), and always display as the 4-letter form. Only airports with TEC routes are listed: TEC routes exist only between them. Airport names: <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a> (public domain). <strong>Create flight in ForeFlight</strong> asks for the flight day and departure time, then opens Claude with the flight typed in; Claude saves it to your ForeFlight Flights through the ForeFlight Mobile connector with your aircraft's weight-and-balance profile attached (it does not file it; enter people and baggage in ForeFlight). Always cross-check against the current Chart Supplement or your EFB before filing.
   </div>
 
 </main>
@@ -863,15 +866,39 @@
   let destMenuItems = [];
   let destMenuActive = -1;
 
+  // v1.8: each list row shows the airport's name and city, from tec-airports.json (OurAirports, public domain; US airports by
+  // FAA ID, built 12-Dec-2026)
+  let AP_NAMES = {};
+  const foldTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  fetch('tec-airports.json').then(r => r.ok ? r.json() : null).then(j => { if(j && j.a) AP_NAMES = j.a; }).catch(() => {});
+  const looksLikeName = raw => /\s/.test(raw.trim()) || raw.trim().length > 4 || /^[A-Za-z]{4}$/.test(raw.trim()) && !/^K/i.test(raw.trim());
   function filterCodes(values3, raw){
     const q = (raw || '').trim().toUpperCase();
     if(!q) return values3;
     return values3.filter(v => toDisplay(v).includes(q) || v.includes(q));
   }
+  // v1.8 (App Conventions §3j, Wayne 13-Dec-2026): names and cities through the GeezerGeek Pilot shared airport search
+  // (ggp-airport.js from the Control Panel: FAA, openAIP, OurAirports), the same as every app, kept to airports with TEC
+  // routes (TEC routes exist only between them). The code list and browsing the whole list stay as they were.
+  let menuSeq = 0;
+  const tecOf = (r, all) => [toQuery(r.code), r.ident, r.code].find(c => c && all.includes(c));
+  function addShared(inputEl, menuEl, allValues, items, itemsSetter){
+    const raw = inputEl.value.trim(), my = ++menuSeq;
+    if(!window.GGPAirport || raw.length < 3) return;
+    GGPAirport.search(raw, { afac: false, max: 30 }).then(rows => {
+      if(my !== menuSeq || document.activeElement !== inputEl) return;
+      const more = [...new Set(rows.map(r => tecOf(r, allValues)).filter(Boolean))].filter(c => !items.includes(c));
+      if(!more.length) return;
+      const all = items.concat(more); itemsSetter(all); renderMenu(menuEl, all, -1);
+      menuEl.style.display = 'block'; scrollMenuIntoView(inputEl, menuEl);
+    }).catch(() => {});
+  }
 
+  const escTxt = t => String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
   function renderMenu(menuEl, items, activeIndex){
     menuEl.innerHTML = items
-      .map((v, i) => '<div class="combo-item' + (i === activeIndex ? ' active' : '') + '" data-code="' + v + '">' + toDisplay(v) + '</div>')
+      .map((v, i) => '<div class="combo-item' + (i === activeIndex ? ' active' : '') + '" data-code="' + v + '">' + toDisplay(v)
+        + (AP_NAMES[v] ? ' <span class="combo-name">' + escTxt(AP_NAMES[v][0] + (AP_NAMES[v][1] ? ', ' + AP_NAMES[v][1] : '')) + '</span>' : '') + '</div>')
       .join('');
   }
 
@@ -882,6 +909,7 @@
     renderMenu(menuEl, items, -1);
     menuEl.style.display = items.length ? 'block' : 'none';
     if(items.length) scrollMenuIntoView(inputEl, menuEl);
+    addShared(inputEl, menuEl, allValues, items, itemsSetter);
   }
 
   function closeMenu(menuEl){
@@ -924,7 +952,7 @@
       if(menu.style.display !== 'block') openMenu(input, menu, getAllValues(), setItems);
     });
     input.addEventListener('input', () => {
-      onCommit();
+      onCommit(true);   // v1.8: while typing, the field isn't rewritten (typing "santa" became "KSANta")
       openMenu(input, menu, getAllValues(), setItems);
     });
     input.addEventListener('keydown', (e) => {
@@ -950,7 +978,7 @@
         closeMenu(menu);
       }
     });
-    input.addEventListener('blur', () => setTimeout(() => closeMenu(menu), 150));
+    input.addEventListener('blur', () => setTimeout(() => { closeMenu(menu); if(document.activeElement !== input) onCommit(); }, 150));   // v1.8: a code typed and left shows in its 4-letter form
     // Plain 'click' (not 'pointerdown'+preventDefault) — the browser already tells
     // taps and scroll/drag gestures apart for us: click only fires for a genuine
     // tap, never after a scroll, so this doesn't interfere with touch-scrolling the
@@ -1028,13 +1056,13 @@
     }
   }
 
-  function commitOrigin(){
+  function commitOrigin(typing){
     const raw = originInput.value;
     if(!raw){ originHint.textContent = ''; originHint.className = 'field-hint'; return; }
     const q = toQuery(raw);
     if(validOrigins.includes(q)){
       const disp = toDisplay(q);
-      if(originInput.value !== disp) originInput.value = disp;
+      if(!typing && originInput.value !== disp) originInput.value = disp;
       originHint.textContent = '';
       originHint.className = 'field-hint';
       safeSet(LS_ORIGIN, q);
@@ -1045,8 +1073,8 @@
       }
     } else {
       lastLoadedOrigin = null;
-      originHint.textContent = 'Not a recognized TEC departure.';
-      originHint.className = 'field-hint bad';
+      originHint.textContent = looksLikeName(raw) ? 'Pick the airport from the list.' : 'Not a recognized TEC departure.';
+      originHint.className = looksLikeName(raw) ? 'field-hint' : 'field-hint bad';
       results.innerHTML = '';   // v1.1
       destInput.value = '';
       destInput.disabled = true;
@@ -1055,20 +1083,20 @@
     }
   }
 
-  function commitDest(){
+  function commitDest(typing){
     const raw = destInput.value;
     if(!raw){ destHint.textContent = ''; destHint.className = 'field-hint'; cancelSearch(); results.innerHTML = ''; return; }
     const q = toQuery(raw);
     if(validDestinations.includes(q)){
       const disp = toDisplay(q);
-      if(destInput.value !== disp) destInput.value = disp;
+      if(!typing && destInput.value !== disp) destInput.value = disp;
       destHint.textContent = '';
       destHint.className = 'field-hint';
       safeSet(LS_DEST, q);
       scheduleSearch(300);   // v1.7: debounced, so a half-typed code doesn't fire a lookup
     } else {
-      destHint.textContent = 'No TEC route to this airport from the selected departure.';
-      destHint.className = 'field-hint bad';
+      destHint.textContent = looksLikeName(raw) ? 'Pick the airport from the list.' : 'No TEC route to this airport from the selected departure.';
+      destHint.className = looksLikeName(raw) ? 'field-hint' : 'field-hint bad';
       cancelSearch();
       results.innerHTML = '';   // v1.1: don't leave the previous pair's routes on screen
     }
