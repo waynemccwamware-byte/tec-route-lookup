@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<!-- TEC Route Lookup v1.8 (12-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): Departure and Destination lists also match airport names and cities (public/tec-airports.json, OurAirports, US airports by FAA ID), each row shows the airport's name; typing a name no longer shows the red "not recognized" note, just "Pick the airport from the list". -->
+<!-- TEC Route Lookup v1.8 (12/13-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): Departure and Destination also take an airport name or city, through the GeezerGeek Pilot shared airport search (ggp-airport.js from the Control Panel), kept to airports with TEC routes; each row shows the airport's name (public/tec-airports.json, OurAirports); typing a name no longer shows the red "not recognized" note, just "Pick the airport from the list". -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script src="https://geezer-geek-pilot-control-panel.netlify.app/ggp-airport.js?v=1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TEC Route Lookup</title>
 <link rel="manifest" href="/manifest.json">
@@ -865,20 +866,32 @@
   let destMenuItems = [];
   let destMenuActive = -1;
 
-  // v1.8 (App Conventions §3j, Wayne): the lists also match airport names and cities ("santa barbara", "oxnard"),
-  // from tec-airports.json (OurAirports, public domain; US airports by FAA ID, built 12-Dec-2026). Codes still come first.
+  // v1.8: each list row shows the airport's name and city, from tec-airports.json (OurAirports, public domain; US airports by
+  // FAA ID, built 12-Dec-2026)
   let AP_NAMES = {};
   const foldTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
   fetch('tec-airports.json').then(r => r.ok ? r.json() : null).then(j => { if(j && j.a) AP_NAMES = j.a; }).catch(() => {});
-  const nameText = v => AP_NAMES[v] ? foldTxt(AP_NAMES[v].join(' ')) : '';
   const looksLikeName = raw => /\s/.test(raw.trim()) || raw.trim().length > 4 || /^[A-Za-z]{4}$/.test(raw.trim()) && !/^K/i.test(raw.trim());
   function filterCodes(values3, raw){
     const q = (raw || '').trim().toUpperCase();
     if(!q) return values3;
-    const byCode = values3.filter(v => toDisplay(v).includes(q) || v.includes(q));
-    const words = foldTxt(q).split(/\s+/).filter(w => w.length >= 2);
-    const byName = q.length < 3 ? [] : values3.filter(v => !byCode.includes(v) && words.length && words.every(w => nameText(v).includes(w)));
-    return byCode.concat(byName);
+    return values3.filter(v => toDisplay(v).includes(q) || v.includes(q));
+  }
+  // v1.8 (App Conventions §3j, Wayne 13-Dec-2026): names and cities through the GeezerGeek Pilot shared airport search
+  // (ggp-airport.js from the Control Panel: FAA, openAIP, OurAirports), the same as every app, kept to airports with TEC
+  // routes (TEC routes exist only between them). The code list and browsing the whole list stay as they were.
+  let menuSeq = 0;
+  const tecOf = (r, all) => [toQuery(r.code), r.ident, r.code].find(c => c && all.includes(c));
+  function addShared(inputEl, menuEl, allValues, items, itemsSetter){
+    const raw = inputEl.value.trim(), my = ++menuSeq;
+    if(!window.GGPAirport || raw.length < 3) return;
+    GGPAirport.search(raw, { afac: false, max: 30 }).then(rows => {
+      if(my !== menuSeq || document.activeElement !== inputEl) return;
+      const more = [...new Set(rows.map(r => tecOf(r, allValues)).filter(Boolean))].filter(c => !items.includes(c));
+      if(!more.length) return;
+      const all = items.concat(more); itemsSetter(all); renderMenu(menuEl, all, -1);
+      menuEl.style.display = 'block'; scrollMenuIntoView(inputEl, menuEl);
+    }).catch(() => {});
   }
 
   const escTxt = t => String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
@@ -896,6 +909,7 @@
     renderMenu(menuEl, items, -1);
     menuEl.style.display = items.length ? 'block' : 'none';
     if(items.length) scrollMenuIntoView(inputEl, menuEl);
+    addShared(inputEl, menuEl, allValues, items, itemsSetter);
   }
 
   function closeMenu(menuEl){
