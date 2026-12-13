@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- TEC Route Lookup v1.8 (12-Dec-2026, via Netlify preview; App Conventions §3j, Wayne): Departure and Destination lists also match airport names and cities (public/tec-airports.json, OurAirports, US airports by FAA ID), each row shows the airport's name; typing a name no longer shows the red "not recognized" note, just "Pick the airport from the list". -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -203,6 +204,7 @@
     box-shadow:0 8px 20px rgba(0,0,0,0.4);
     z-index:20;
   }
+  .combo-name{ font-family:var(--sans); font-size:0.8rem; color:var(--text-muted); margin-left:6px; }
   .combo-item{
     padding:7px 9px;
     font-family:var(--mono);
@@ -652,7 +654,7 @@
 <main>
 
   <div class="ggp-nav-row"><nav id="ggpNav" class="ggp-nav" aria-label="GeezerGeek Pilot apps"></nav></div>
-  <div class="title-row"><h1>TEC Route Lookup</h1><span class="ver">v1.7.7</span></div>
+  <div class="title-row"><h1>TEC Route Lookup</h1><span class="ver">v1.8</span></div>
   <p class="purpose-line"><span class="purpose-label">Purpose:</span> Tower Enroute Control routes, fetched fresh from the FAA's own preferred-routes database on every server request &mdash; no third-party or simulation-network data involved.</p>
   <div class="freshness-row">
     <span id="freshness" class="freshness-inline"></span>
@@ -716,7 +718,7 @@
   </section>
 
   <div class="legend">
-    <strong>Aircraft classification</strong> checkboxes are applied where the FAA data encodes it (either as letters baked into the altitude field, e.g. "JM110PQ70", or as plain-language restrictions in the aircraft/notes field); check as many as apply. Routes that carry no classification info for this pair are always shown, since they apply regardless of aircraft type. <strong>Landing East</strong> filters to route variants explicitly marked for LAX's East configuration when both exist; if only one variant exists for a pair, it's shown regardless of the checkbox. Departure/Destination accept either the 4-letter ICAO code (e.g. KSBA) or the 3-letter FAA identifier (e.g. SBA) and always display as the 4-letter form. <strong>Create flight in ForeFlight</strong> asks for the flight day and departure time, then opens Claude with the flight typed in; Claude saves it to your ForeFlight Flights through the ForeFlight Mobile connector with your aircraft's weight-and-balance profile attached (it does not file it; enter people and baggage in ForeFlight). Always cross-check against the current Chart Supplement or your EFB before filing.
+    <strong>Aircraft classification</strong> checkboxes are applied where the FAA data encodes it (either as letters baked into the altitude field, e.g. "JM110PQ70", or as plain-language restrictions in the aircraft/notes field); check as many as apply. Routes that carry no classification info for this pair are always shown, since they apply regardless of aircraft type. <strong>Landing East</strong> filters to route variants explicitly marked for LAX's East configuration when both exist; if only one variant exists for a pair, it's shown regardless of the checkbox. Departure/Destination accept either the 4-letter ICAO code (e.g. KSBA), the 3-letter FAA identifier (e.g. SBA), or an airport name or city (e.g. Santa Barbara; pick it from the list), and always display as the 4-letter form. Only airports with TEC routes are listed: TEC routes exist only between them. Airport names: <a href="https://ourairports.com/data/" target="_blank" rel="noopener">OurAirports</a> (public domain). <strong>Create flight in ForeFlight</strong> asks for the flight day and departure time, then opens Claude with the flight typed in; Claude saves it to your ForeFlight Flights through the ForeFlight Mobile connector with your aircraft's weight-and-balance profile attached (it does not file it; enter people and baggage in ForeFlight). Always cross-check against the current Chart Supplement or your EFB before filing.
   </div>
 
 </main>
@@ -863,15 +865,27 @@
   let destMenuItems = [];
   let destMenuActive = -1;
 
+  // v1.8 (App Conventions §3j, Wayne): the lists also match airport names and cities ("santa barbara", "oxnard"),
+  // from tec-airports.json (OurAirports, public domain; US airports by FAA ID, built 12-Dec-2026). Codes still come first.
+  let AP_NAMES = {};
+  const foldTxt = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+  fetch('tec-airports.json').then(r => r.ok ? r.json() : null).then(j => { if(j && j.a) AP_NAMES = j.a; }).catch(() => {});
+  const nameText = v => AP_NAMES[v] ? foldTxt(AP_NAMES[v].join(' ')) : '';
+  const looksLikeName = raw => /\s/.test(raw.trim()) || raw.trim().length > 4 || /^[A-Za-z]{4}$/.test(raw.trim()) && !/^K/i.test(raw.trim());
   function filterCodes(values3, raw){
     const q = (raw || '').trim().toUpperCase();
     if(!q) return values3;
-    return values3.filter(v => toDisplay(v).includes(q) || v.includes(q));
+    const byCode = values3.filter(v => toDisplay(v).includes(q) || v.includes(q));
+    const words = foldTxt(q).split(/\s+/).filter(w => w.length >= 2);
+    const byName = q.length < 3 ? [] : values3.filter(v => !byCode.includes(v) && words.length && words.every(w => nameText(v).includes(w)));
+    return byCode.concat(byName);
   }
 
+  const escTxt = t => String(t).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
   function renderMenu(menuEl, items, activeIndex){
     menuEl.innerHTML = items
-      .map((v, i) => '<div class="combo-item' + (i === activeIndex ? ' active' : '') + '" data-code="' + v + '">' + toDisplay(v) + '</div>')
+      .map((v, i) => '<div class="combo-item' + (i === activeIndex ? ' active' : '') + '" data-code="' + v + '">' + toDisplay(v)
+        + (AP_NAMES[v] ? ' <span class="combo-name">' + escTxt(AP_NAMES[v][0] + (AP_NAMES[v][1] ? ', ' + AP_NAMES[v][1] : '')) + '</span>' : '') + '</div>')
       .join('');
   }
 
@@ -1045,8 +1059,8 @@
       }
     } else {
       lastLoadedOrigin = null;
-      originHint.textContent = 'Not a recognized TEC departure.';
-      originHint.className = 'field-hint bad';
+      originHint.textContent = looksLikeName(raw) ? 'Pick the airport from the list.' : 'Not a recognized TEC departure.';
+      originHint.className = looksLikeName(raw) ? 'field-hint' : 'field-hint bad';
       results.innerHTML = '';   // v1.1
       destInput.value = '';
       destInput.disabled = true;
@@ -1067,8 +1081,8 @@
       safeSet(LS_DEST, q);
       scheduleSearch(300);   // v1.7: debounced, so a half-typed code doesn't fire a lookup
     } else {
-      destHint.textContent = 'No TEC route to this airport from the selected departure.';
-      destHint.className = 'field-hint bad';
+      destHint.textContent = looksLikeName(raw) ? 'Pick the airport from the list.' : 'No TEC route to this airport from the selected departure.';
+      destHint.className = looksLikeName(raw) ? 'field-hint' : 'field-hint bad';
       cancelSearch();
       results.innerHTML = '';   // v1.1: don't leave the previous pair's routes on screen
     }
