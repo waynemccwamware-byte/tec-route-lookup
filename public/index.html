@@ -952,7 +952,7 @@
       if(menu.style.display !== 'block') openMenu(input, menu, getAllValues(), setItems);
     });
     input.addEventListener('input', () => {
-      onCommit();
+      onCommit(true);   // v1.8: while typing, the field isn't rewritten (typing "santa" became "KSANta")
       openMenu(input, menu, getAllValues(), setItems);
     });
     input.addEventListener('keydown', (e) => {
@@ -978,7 +978,7 @@
         closeMenu(menu);
       }
     });
-    input.addEventListener('blur', () => setTimeout(() => closeMenu(menu), 150));
+    input.addEventListener('blur', () => setTimeout(() => { closeMenu(menu); if(document.activeElement !== input) onCommit(); }, 150));   // v1.8: a code typed and left shows in its 4-letter form
     // Plain 'click' (not 'pointerdown'+preventDefault) — the browser already tells
     // taps and scroll/drag gestures apart for us: click only fires for a genuine
     // tap, never after a scroll, so this doesn't interfere with touch-scrolling the
@@ -1056,13 +1056,13 @@
     }
   }
 
-  function commitOrigin(){
+  function commitOrigin(typing){
     const raw = originInput.value;
     if(!raw){ originHint.textContent = ''; originHint.className = 'field-hint'; return; }
     const q = toQuery(raw);
     if(validOrigins.includes(q)){
       const disp = toDisplay(q);
-      if(originInput.value !== disp) originInput.value = disp;
+      if(!typing && originInput.value !== disp) originInput.value = disp;
       originHint.textContent = '';
       originHint.className = 'field-hint';
       safeSet(LS_ORIGIN, q);
@@ -1083,13 +1083,13 @@
     }
   }
 
-  function commitDest(){
+  function commitDest(typing){
     const raw = destInput.value;
     if(!raw){ destHint.textContent = ''; destHint.className = 'field-hint'; cancelSearch(); results.innerHTML = ''; return; }
     const q = toQuery(raw);
     if(validDestinations.includes(q)){
       const disp = toDisplay(q);
-      if(destInput.value !== disp) destInput.value = disp;
+      if(!typing && destInput.value !== disp) destInput.value = disp;
       destHint.textContent = '';
       destHint.className = 'field-hint';
       safeSet(LS_DEST, q);
